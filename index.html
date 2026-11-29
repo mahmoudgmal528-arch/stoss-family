@@ -428,3 +428,568 @@
       <div class="brand">
         <h1>STOSS FAMILY</h1>
         <div class="slogan">Together, we make the best</div>
+        <div class="values">RESPECT • COOPERATION • SUCCESS</div>
+      </div>
+      <div class="header-actions">
+        <span id="syncBadge" class="sync-badge">جاهز (31 موديل)</span>
+        <button class="btn-outline" onclick="toggleTheme()" id="themeBtn">🌙 الوضع الداكن</button>
+        <button class="btn-outline" onclick="toggleAdminAuth()" id="adminBtn">🔒 وضع المسؤول</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-title">
+        <span>⏱️ حاسبة الإنتاجية الذاتية للعامل (وردية 7.5 ساعة)</span>
+        <button class="btn-outline" onclick="resetCalc()">تصفير الحاسبة</button>
+      </div>
+
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label>اختر الموديل</label>
+          <select id="calcModel"></select>
+        </div>
+        <div class="calc-field">
+          <label>مرحلة العمل</label>
+          <select id="calcStage">
+            <option value="preblock">Preblock</option>
+            <option value="layup">Lay-up</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label>الكمية المنفذة (قطعة)</label>
+          <input type="number" id="calcQty" min="1" placeholder="مثال: 45" />
+        </div>
+        <div class="calc-field" style="justify-content:flex-end;">
+          <button class="btn-primary" onclick="addCalcEntry()">+ إضافة للوردية</button>
+        </div>
+      </div>
+
+      <div class="calc-summary">
+        <div class="stat-box">
+          <div class="label">ساعات الوردية</div>
+          <div class="val">7.50 س</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">الوقت المستهلك</div>
+          <div class="val" id="usedHours">0.00 س</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">الوقت المتبقي</div>
+          <div class="val" id="remHours">7.50 س</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">نسبة الإنجاز</div>
+          <div class="val" id="achPercent">0%</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <div class="calc-items" id="calcItemsList"></div>
+    </section>
+
+    <section class="card" id="adminPanel">
+      <div class="card-title">
+        <span>🛠️ لوحة تحكم المسؤول</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="syncCloudNow()">☁️ مزامنة للسحابة</button>
+          <button class="btn-outline" onclick="exportCSV()">📥 تصدير CSV</button>
+          <button class="btn-outline" onclick="changeAdminPass()">🔑 تغيير الرمز</button>
+          <button class="btn-danger" onclick="restoreDefaults()">♻️ استعادة بيانات الجدول</button>
+        </div>
+      </div>
+
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label>Harness Name</label>
+          <select id="newFamily">
+            <option value="Stoss_F6x">Stoss_F6x</option>
+            <option value="Stoss_F7X">Stoss_F7X</option>
+            <option value="Stoss_U06">Stoss_U06</option>
+            <option value="Stoss_U10">Stoss_U10</option>
+            <option value="Stoss_U11">Stoss_U11</option>
+            <option value="Stoss_U25">Stoss_U25</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label>Model</label>
+          <input type="text" id="newCode" placeholder="مثال: 5A72242-01" />
+        </div>
+        <div class="calc-field">
+          <label>preblock (7.5 س)</label>
+          <input type="number" id="newPreblock" min="1" placeholder="مثال: 185" />
+        </div>
+        <div class="calc-field">
+          <label>Lay-up (7.5 س)</label>
+          <input type="number" id="newLayup" min="1" placeholder="مثال: 160" />
+        </div>
+        <div class="calc-field" style="justify-content:flex-end;">
+          <button class="btn-primary" onclick="addModel()">حفظ الموديل</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>📋 جدول الضفائر والموديلات والتارجت (7.5 ساعة)</span>
+        <span style="font-size:0.82rem;color:var(--muted);">اضغط على رقم الموديل لنسخه</span>
+      </div>
+
+      <div class="filters-bar">
+        <input type="text" id="searchInput" placeholder="ابحث بـ Harness Name أو Model أو preblock أو Lay-up..." oninput="renderModels()" />
+      </div>
+
+      <div class="family-chips" id="familyChips"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Harness Name</th>
+              <th>Model</th>
+              <th>preblock</th>
+              <th>Lay-up</th>
+              <th class="admin-col" style="display:none;">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="modelsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="mobile-cards" id="modelsMobileCards"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DB_URL = "https://stossfamily-58e7c-default-rtdb.firebaseio.com/models_v2.json";
+    const SHIFT_HOURS = 7.5;
+    const FAMILIES = ["الكل", "Stoss_F6x", "Stoss_F7X", "Stoss_U06", "Stoss_U10", "Stoss_U11", "Stoss_U25"];
+
+    const DEFAULT_MODELS = [
+      { id: "1", family: "Stoss_F6x", code: "5A72242-01", preblock: 185, layup: 160 },
+      { id: "2", family: "Stoss_F6x", code: "5A72241-01", preblock: 260, layup: 190 },
+      { id: "3", family: "Stoss_F6x", code: "5B6A864-01", preblock: 280, layup: 194 },
+      { id: "4", family: "Stoss_F6x", code: "5A72240-01", preblock: 185, layup: 170 },
+      { id: "5", family: "Stoss_F6x", code: "5A72239-01", preblock: 260, layup: 200 },
+      { id: "6", family: "Stoss_F6x", code: "5B6A862-01", preblock: 280, layup: 204 },
+      { id: "7", family: "Stoss_F7X", code: "5B3DBD9-01", preblock: 110, layup: 104 },
+      { id: "8", family: "Stoss_F7X", code: "5B3DBD1-01", preblock: 210, layup: 180 },
+      { id: "9", family: "Stoss_F7X", code: "5B3DBB7-01", preblock: 260, layup: 184 },
+      { id: "10", family: "Stoss_U06", code: "5A846E2-01", preblock: 120, layup: 110 },
+      { id: "11", family: "Stoss_U06", code: "5A846D8-01", preblock: 225, layup: 170 },
+      { id: "12", family: "Stoss_U06", code: "5A846D6-01", preblock: 225, layup: 180 },
+      { id: "13", family: "Stoss_U10", code: "5A95118-01", preblock: 90, layup: 82 },
+      { id: "14", family: "Stoss_U10", code: "5A95117-01", preblock: 113, layup: 90 },
+      { id: "15", family: "Stoss_U10", code: "5A95113-01", preblock: 220, layup: 140 },
+      { id: "16", family: "Stoss_U10", code: "5A95111-01", preblock: 210, layup: 150 },
+      { id: "17", family: "Stoss_U10", code: "5A95105-01", preblock: 280, layup: 156 },
+      { id: "18", family: "Stoss_U10", code: "5A95103-01", preblock: 280, layup: 166 },
+      { id: "19", family: "Stoss_U11", code: "5A73BA6-02", preblock: 130, layup: 110 },
+      { id: "20", family: "Stoss_U11", code: "5A73BA4-02", preblock: 130, layup: 116 },
+      { id: "21", family: "Stoss_U11", code: "5A73BA2-02", preblock: 280, layup: 184 },
+      { id: "22", family: "Stoss_U11", code: "5A73BA0-02", preblock: 280, layup: 200 },
+      { id: "23", family: "Stoss_U25", code: "5A75836-01", preblock: 105, layup: 90 },
+      { id: "24", family: "Stoss_U25", code: "5A75835-01", preblock: 120, layup: 104 },
+      { id: "25", family: "Stoss_U25", code: "5B5C4F5-01", preblock: 130, layup: 110 },
+      { id: "26", family: "Stoss_U25", code: "5A75831-01", preblock: 185, layup: 142 },
+      { id: "27", family: "Stoss_U25", code: "5A75830-01", preblock: 260, layup: 164 },
+      { id: "28", family: "Stoss_U25", code: "5B5C4F3-01", preblock: 280, layup: 164 },
+      { id: "29", family: "Stoss_U25", code: "5A75829-01", preblock: 185, layup: 150 },
+      { id: "30", family: "Stoss_U25", code: "5A75828-01", preblock: 260, layup: 166 },
+      { id: "31", family: "Stoss_U25", code: "5B5C4F2-01", preblock: 280, layup: 176 }
+    ];
+
+    let models = [...DEFAULT_MODELS];
+    let selectedFamily = "الكل";
+    let isAdmin = false;
+    let calcEntries = [];
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem("stoss_theme_v3");
+      if (saved === "dark") {
+        document.body.classList.add("dark");
+        document.getElementById("themeBtn").textContent = "☀️ الوضع الفاتح";
+      }
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("dark");
+      const dark = document.body.classList.contains("dark");
+      localStorage.setItem("stoss_theme_v3", dark ? "dark" : "light");
+      document.getElementById("themeBtn").textContent = dark ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن";
+    }
+
+    function fetchWithTimeout(url, options = {}, ms = 2500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+    }
+
+    function loadModels() {
+      const badge = document.getElementById("syncBadge");
+      const local = localStorage.getItem("stoss_models_v3");
+      if (local) {
+        try {
+          const parsed = JSON.parse(local);
+          if (Array.isArray(parsed) && parsed.length >= 31) {
+            models = parsed;
+          }
+        } catch (e) {
+          models = [...DEFAULT_MODELS];
+        }
+      }
+      badge.textContent = `🟢 جاهز (${models.length} موديل)`;
+      badge.classList.remove("offline");
+      refreshUI();
+
+      fetchWithTimeout(DB_URL)
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          if (Array.isArray(data) && data.filter(Boolean).length >= 31) {
+            models = data.filter(Boolean);
+            localStorage.setItem("stoss_models_v3", JSON.stringify(models));
+            badge.textContent = `🟢 متزامن (${models.length} موديل)`;
+            refreshUI();
+          } else {
+            badge.textContent = `🟢 جاهز (${models.length} موديل)`;
+          }
+        })
+        .catch(() => {
+          badge.textContent = `🟢 وضع سريع (${models.length} موديل)`;
+        });
+    }
+
+    function saveModels(pushCloud = true) {
+      localStorage.setItem("stoss_models_v3", JSON.stringify(models));
+      document.getElementById("syncBadge").textContent = `🟢 محفوظ (${models.length} موديل)`;
+      refreshUI();
+      showToast("تم حفظ البيانات بنجاح");
+
+      if (pushCloud) {
+        fetchWithTimeout(DB_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(models)
+        }, 3000)
+          .then(res => {
+            if (res.ok) {
+              document.getElementById("syncBadge").textContent = `🟢 متزامن (${models.length} موديل)`;
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function syncCloudNow() {
+      fetchWithTimeout(DB_URL, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(models)
+      }, 3000)
+        .then(res => {
+          if (!res.ok) throw new Error();
+          document.getElementById("syncBadge").textContent = `🟢 متزامن (${models.length} موديل)`;
+          showToast("تمت مزامنة الـ 31 موديلاً للسحابة");
+        })
+        .catch(() => {
+          showToast("تعذر الاتصال بالسحابة حالياً، البيانات محفوظة على الجهاز");
+        });
+    }
+
+    function refreshUI() {
+      renderChips();
+      renderCalcSelect();
+      renderModels();
+      updateCalcStats();
+    }
+
+    function renderChips() {
+      const wrap = document.getElementById("familyChips");
+      wrap.innerHTML = "";
+      FAMILIES.forEach(fam => {
+        const btn = document.createElement("button");
+        btn.className = "chip" + (selectedFamily === fam ? " active" : "");
+        btn.textContent = fam;
+        btn.onclick = () => {
+          selectedFamily = fam;
+          renderChips();
+          renderModels();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function copyCode(code) {
+      navigator.clipboard?.writeText(code);
+      showToast("تم نسخ رقم الموديل: " + code);
+    }
+
+    function renderModels() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("modelsTableBody");
+      const mCards = document.getElementById("modelsMobileCards");
+      tbody.innerHTML = "";
+      mCards.innerHTML = "";
+
+      document.querySelectorAll(".admin-col").forEach(el => {
+        el.style.display = isAdmin ? "" : "none";
+      });
+
+      const filtered = models.filter(m => {
+        const matchFam = selectedFamily === "الكل" || m.family === selectedFamily;
+        const matchQ =
+          !q ||
+          m.code.toLowerCase().includes(q) ||
+          m.family.toLowerCase().includes(q) ||
+          String(m.preblock).includes(q) ||
+          String(m.layup).includes(q);
+        return matchFam && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">لا توجد نتائج مطابقة</td></tr>`;
+        mCards.innerHTML = `<div style="text-align:center;color:var(--muted);padding:12px;">لا توجد نتائج مطابقة</div>`;
+        return;
+      }
+
+      filtered.forEach(m => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${m.family}</strong></td>
+          <td><span class="model-code" onclick="copyCode('${m.code}')">${m.code}</span></td>
+          <td><strong>${m.preblock}</strong></td>
+          <td><strong>${m.layup}</strong></td>
+          ${isAdmin ? `<td>
+            <button class="btn-outline" onclick="editModel('${m.id}')">✏️</button>
+            <button class="btn-danger" onclick="deleteModel('${m.id}')">🗑️</button>
+          </td>` : ""}
+        `;
+        tbody.appendChild(tr);
+
+        const card = document.createElement("div");
+        card.className = "m-card";
+        card.innerHTML = `
+          <div class="m-card-top">
+            <span class="model-code" onclick="copyCode('${m.code}')">${m.code}</span>
+            <span style="font-size:0.82rem;font-weight:700;color:var(--muted);">${m.family}</span>
+          </div>
+          <div class="m-metrics">
+            <div class="m-metric">
+              <div style="font-size:0.78rem;color:var(--muted);">preblock</div>
+              <strong>${m.preblock}</strong>
+            </div>
+            <div class="m-metric">
+              <div style="font-size:0.78rem;color:var(--muted);">Lay-up</div>
+              <strong>${m.layup}</strong>
+            </div>
+          </div>
+          ${isAdmin ? `<div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end;">
+            <button class="btn-outline" onclick="editModel('${m.id}')">تعديل</button>
+            <button class="btn-danger" onclick="deleteModel('${m.id}')">حذف</button>
+          </div>` : ""}
+        `;
+        mCards.appendChild(card);
+      });
+    }
+
+    function renderCalcSelect() {
+      const sel = document.getElementById("calcModel");
+      const current = sel.value;
+      sel.innerHTML = "";
+      models.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = `${m.code} (${m.family})`;
+        sel.appendChild(opt);
+      });
+      if (current && models.some(m => m.id === current)) sel.value = current;
+    }
+
+    function addCalcEntry() {
+      const modelId = document.getElementById("calcModel").value;
+      const stage = document.getElementById("calcStage").value;
+      const qty = Number(document.getElementById("calcQty").value);
+
+      if (!modelId || !qty || qty <= 0) {
+        showToast("أدخل كمية صحيحة أولاً");
+        return;
+      }
+
+      const model = models.find(m => m.id === modelId);
+      if (!model) return;
+
+      const target = stage === "preblock" ? Number(model.preblock) : Number(model.layup);
+      if (!target || target <= 0) {
+        showToast("تارجت هذه المرحلة غير محدد");
+        return;
+      }
+
+      const hoursEarned = (qty / target) * SHIFT_HOURS;
+      calcEntries.push({
+        entryId: Date.now() + Math.random(),
+        code: model.code,
+        stage: stage === "preblock" ? "Preblock" : "Lay-up",
+        qty,
+        target,
+        hoursEarned
+      });
+
+      document.getElementById("calcQty").value = "";
+      updateCalcStats();
+    }
+
+    function removeCalcEntry(entryId) {
+      calcEntries = calcEntries.filter(e => e.entryId !== entryId);
+      updateCalcStats();
+    }
+
+    function resetCalc() {
+      calcEntries = [];
+      updateCalcStats();
+      showToast("تم تصفير الحاسبة");
+    }
+
+    function updateCalcStats() {
+      const totalUsed = calcEntries.reduce((sum, e) => sum + e.hoursEarned, 0);
+      const rem = Math.max(0, SHIFT_HOURS - totalUsed);
+      const pct = Math.round((totalUsed / SHIFT_HOURS) * 100);
+
+      document.getElementById("usedHours").textContent = totalUsed.toFixed(2) + " س";
+      document.getElementById("remHours").textContent = rem.toFixed(2) + " س";
+      document.getElementById("achPercent").textContent = pct + "%";
+
+      const bar = document.getElementById("progressBar");
+      bar.style.width = Math.min(100, pct) + "%";
+      bar.style.background = pct >= 100 ? "var(--success)" : pct >= 75 ? "#0284c7" : "var(--accent)";
+
+      const list = document.getElementById("calcItemsList");
+      list.innerHTML = "";
+      calcEntries.forEach(e => {
+        const div = document.createElement("div");
+        div.className = "calc-item";
+        div.innerHTML = `
+          <div>
+            <strong>${e.code}</strong> — ${e.stage} | الكمية: <strong>${e.qty}</strong> / ${e.target}
+            <span style="color:var(--primary);font-weight:800;">(${e.hoursEarned.toFixed(2)} ساعة)</span>
+          </div>
+          <button class="btn-danger" style="padding:4px 10px;" onclick="removeCalcEntry(${e.entryId})">حذف</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function getAdminPass() {
+      return localStorage.getItem("stoss_admin_pass_v3") || "1234";
+    }
+
+    function toggleAdminAuth() {
+      if (isAdmin) {
+        isAdmin = false;
+        document.getElementById("adminPanel").style.display = "none";
+        document.getElementById("adminBtn").textContent = "🔒 وضع المسؤول";
+        renderModels();
+        return;
+      }
+      const pass = prompt("أدخل رمز المسؤول (الافتراضي 1234):");
+      if (pass === getAdminPass()) {
+        isAdmin = true;
+        document.getElementById("adminPanel").style.display = "block";
+        document.getElementById("adminBtn").textContent = "🔓 خروج المسؤول";
+        renderModels();
+        showToast("تم تفعيل وضع المسؤول");
+      } else if (pass !== null) {
+        showToast("رمز غير صحيح");
+      }
+    }
+
+    function changeAdminPass() {
+      const next = prompt("أدخل رمز المسؤول الجديد:");
+      if (next && next.trim().length >= 4) {
+        localStorage.setItem("stoss_admin_pass_v3", next.trim());
+        showToast("تم تحديث رمز المسؤول");
+      } else if (next !== null) {
+        showToast("الرمز يجب أن يكون 4 أرقام أو أكثر");
+      }
+    }
+
+    function addModel() {
+      const family = document.getElementById("newFamily").value;
+      const code = document.getElementById("newCode").value.trim();
+      const preblock = Number(document.getElementById("newPreblock").value);
+      const layup = Number(document.getElementById("newLayup").value);
+
+      if (!code || !preblock || !layup) {
+        showToast("أكمل جميع بيانات الموديل");
+        return;
+      }
+
+      models.push({
+        id: String(Date.now()),
+        family,
+        code,
+        preblock,
+        layup
+      });
+
+      document.getElementById("newCode").value = "";
+      document.getElementById("newPreblock").value = "";
+      document.getElementById("newLayup").value = "";
+      saveModels(true);
+    }
+
+    function editModel(id) {
+      const m = models.find(x => x.id === id);
+      if (!m) return;
+      const newCode = prompt("Model:", m.code);
+      if (!newCode) return;
+      const newPre = Number(prompt("preblock:", m.preblock));
+      const newLay = Number(prompt("Lay-up:", m.layup));
+      if (!newPre || !newLay) return;
+
+      m.code = newCode.trim();
+      m.preblock = newPre;
+      m.layup = newLay;
+      saveModels(true);
+    }
+
+    function deleteModel(id) {
+      if (!confirm("هل تريد حذف هذا الموديل؟")) return;
+      models = models.filter(m => m.id !== id);
+      saveModels(true);
+    }
+
+    function restoreDefaults() {
+      if (!confirm("استعادة بيانات الجدول الأصلية (31 موديلاً)؟")) return;
+      models = [...DEFAULT_MODELS];
+      saveModels(true);
+    }
+
+    function exportCSV() {
+      const rows = [["Harness Name", "Model", "preblock", "Lay-up"]];
+      models.forEach(m => rows.push([m.family, m.code, m.preblock, m.layup]));
+      const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "stoss_targets.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    initTheme();
+    loadModels();
+  </script>
+</body>
+</html>
