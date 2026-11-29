@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STOSS Family | متابعة المستهدف والإنتاجية</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f4c81;
+      --primary-hover: #0a365c;
+      --accent: #f59e0b;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    }
+
+    body.dark {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #38bdf8;
+      --primary-hover: #0284c7;
+      --accent: #fbbf24;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.25s, color 0.25s;
+    }
+
+    /* Splash Screen */
+    #splash {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #092c4c, #0f4c81);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      text-align: center;
+      padding: 20px;
+      transition: opacity 0.4s ease;
+    }
+
+    #splash.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #splash h1 {
+      font-size: 3rem;
+      letter-spacing: 6px;
+      margin: 0 0 8px;
+    }
+
+    #splash p {
+      margin: 4px 0;
+      opacity: 0.9;
+    }
+
+    .container {
+      max-width: 1150px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Header */
+    header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.7rem;
+      color: var(--primary);
+      letter-spacing: 2px;
+    }
+
+    .brand .slogan {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .brand .values {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 4px;
+      letter-spacing: 1px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-badge {
+      font-size: 0.8rem;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.12);
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    .sync-badge.offline {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--accent);
+    }
+
+    button, select, input {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 9px 13px;
+      font-size: 0.92rem;
+      background: var(--card);
+      color: var(--text);
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    body.dark .btn-primary {
+      color: #0f172a;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--primary);
+    }
+
+    /* Card Sections */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Productivity Calculator */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .calc-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .calc-field label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .calc-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-box .label {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .stat-box .val {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--primary);
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 12px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--success);
+      transition: width 0.3s ease, background 0.3s ease;
+    }
+
+    .calc-items {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .calc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+
+    /* Filters */
+    .filters-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .filters-bar input {
+      flex: 1 1 240px;
+    }
+
+    .family-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    body.dark .chip.active {
+      color: #0f172a;
+    }
+
+    /* Desktop Table & Mobile Cards */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+    }
+
+    th, td {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .model-code {
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+      direction: ltr;
+      display: inline-block;
+    }
+
+    .model-code:hover {
+      text-decoration: underline;
+    }
+
+    .mobile-cards {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .m-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--bg);
+    }
+
+    .m-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .m-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .m-metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    /* Admin Panel */
+    #adminPanel {
+      display: none;
+      border: 2px dashed var(--primary);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 9998;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    @media (max-width: 720px) {
+      .table-wrap {
+        display: none;
+      }
+      .mobile-cards {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Splash Screen -->
+  <div id="splash">
+    <h1>STOSS</h1>
+    <p>Together, we make the best</p>
+    <p style="color:#fbbf24;font-weight:700;font-size:0.85rem;">RESPECT • COOPERATION • SUCCESS</p>
+  </div>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <h1>STOSS FAMILY</h1>
+        <div class="slogan">Together, we make the best</div>
+        <div class="values">RESPECT • COOPERATION • SUCCESS</div>
+      </div>
+      <div class="header-actions">
+        <span id="syncBadge" class="sync-badge">جاري المزامنة...</span>
+        <button class="btn-outline" onclick="toggleTheme()" id="themeBtn">🌙 الوضع الداكن</button>
+        <button class="btn-outline" onclick="toggleAdminAuth()" id="adminBtn">🔒 وضع المسؤول</button>
+      </div>
+    </header>
+
+    <!-- Self Productivity Calculator (7.5 Hours) -->
+    <section class="card">
+      <div class="card-title">
+        <span>⏱️ حاسبة الإنتاجية الذاتية للعامل (وردية 7.5 ساعة)</span>
+        <button class="btn-outline" onclick="resetCalc()">تصفير الحاسبة</button>
+      </div>
+
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label>اختر الموديل</label>
+          <select id="calcModel"></select>
+        </div>
+        <div class="calc-field">
+          <label>مرحلة العمل</label>
+          <select id="calcStage">
+            <option value="preblock">Preblock</option>
+            <option value="layup">Lay-up</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label>الكمية المنفذة (قطعة)</label>
+          <input type="number" id="calcQty" min="1" placeholder="مثال: 45" />
+        </div>
+        <div class="calc-field" style="justify-content:flex-end;">
+          <button class="btn-primary" onclick="addCalcEntry()">+ إضافة للوردية</button>
+        </div>
+      </div>
+
+      <div class="calc-summary">
+        <div class="stat-box">
+          <div class="label">ساعات الوردية</div>
+          <div class="val">7.50 س</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">الوقت المستهلك</div>
+          <div class="val" id="usedHours">0.00 س</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">الوقت المتبقي</div>
+          <div class="val" id="remHours">7.50 س</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">نسبة الإنجاز</div>
+          <div class="val" id="achPercent">0%</div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <div class="calc-items" id="calcItemsList"></div>
+    </section>
+
+    <!-- Admin Panel -->
+    <section class="card" id="adminPanel">
+      <div class="card-title">
+        <span>🛠️ لوحة تحكم المسؤول</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn-outline" onclick="exportCSV()">📥 تصدير CSV</button>
+          <button class="btn-outline" onclick="changeAdminPass()">🔑 تغيير الرمز</button>
+          <button class="btn-danger" onclick="restoreDefaults()">♻️ استعادة الأصلي</button>
+        </div>
+      </div>
+
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label>العائلة</label>
+          <select id="newFamily">
+            <option value="Stoss_F6x">Stoss_F6x</option>
+            <option value="Stoss_F7X">Stoss_F7X</option>
+            <option value="Stoss_U06">Stoss_U06</option>
+            <option value="Stoss_U10">Stoss_U10</option>
+            <option value="Stoss_U11">Stoss_U11</option>
+            <option value="Stoss_U25">Stoss_U25</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label>رقم الموديل / الضفيرة</label>
+          <input type="text" id="newCode" placeholder="مثال: F6X-1001" />
+        </div>
+        <div class="calc-field">
+          <label>تارجت Preblock (7.5 س)</label>
+          <input type="number" id="newPreblock" min="1" placeholder="مثال: 120" />
+        </div>
+        <div class="calc-field">
+          <label>تارجت Lay-up (7.5 س)</label>
+          <input type="number" id="newLayup" min="1" placeholder="مثال: 95" />
+        </div>
+        <div class="calc-field" style="justify-content:flex-end;">
+          <button class="btn-primary" onclick="addModel()">حفظ الموديل</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Models Table & Cards -->
+    <section class="card">
+      <div class="card-title">
+        <span>📋 قائمة الموديلات والتارجت (7.5 ساعة)</span>
+        <span style="font-size:0.82rem;color:var(--muted);">اضغط على رقم الموديل لنسخه</span>
+      </div>
+
+      <div class="filters-bar">
+        <input type="text" id="searchInput" placeholder="ابحث برقم الموديل أو العائلة أو التارجت..." oninput="renderModels()" />
+      </div>
+
+      <div class="family-chips" id="familyChips"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>العائلة</th>
+              <th>رقم الموديل</th>
+              <th>Preblock (7.5 س)</th>
+              <th>Lay-up (7.5 س)</th>
+              <th class="admin-col" style="display:none;">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="modelsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="mobile-cards" id="modelsMobileCards"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DB_URL = "https://stossfamily-58e7c-default-rtdb.firebaseio.com/models.json";
+    const SHIFT_HOURS = 7.5;
+    const FAMILIES = ["الكل", "Stoss_F6x", "Stoss_F7X", "Stoss_U06", "Stoss_U10", "Stoss_U11", "Stoss_U25"];
+
+    const DEFAULT_MODELS = [
+      { id: "1", family: "Stoss_F6x", code: "F6X-01", preblock: 110, layup: 85 },
+      { id: "2", family: "Stoss_F7X", code: "F7X-01", preblock: 100, layup: 80 },
+      { id: "3", family: "Stoss_U06", code: "U06-01", preblock: 120, layup: 90 },
+      { id: "4", family: "Stoss_U10", code: "U10-01", preblock: 95, layup: 75 },
+      { id: "5", family: "Stoss_U11", code: "U11-01", preblock: 105, layup: 82 },
+      { id: "6", family: "Stoss_U25", code: "U25-01", preblock: 90, layup: 70 }
+    ];
+
+    let models = [];
+    let selectedFamily = "الكل";
+    let isAdmin = false;
+    let calcEntries = [];
+
+    // Splash hide
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        document.getElementById("splash").classList.add("hide");
+      }, 900);
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    // Theme
+    function initTheme() {
+      const saved = localStorage.getItem("stoss_theme");
+      if (saved === "dark") {
+        document.body.classList.add("dark");
+        document.getElementById("themeBtn").textContent = "☀️ الوضع الفاتح";
+      }
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("dark");
+      const dark = document.body.classList.contains("dark");
+      localStorage.setItem("stoss_theme", dark ? "dark" : "light");
+      document.getElementById("themeBtn").textContent = dark ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن";
+    }
+
+    // Data Sync
+    async function loadModels() {
+      const badge = document.getElementById("syncBadge");
+      const local = localStorage.getItem("stoss_models");
+      models = local ? JSON.parse(local) : [...DEFAULT_MODELS];
+      refreshUI();
+
+      try {
+        const res = await fetch(DB_URL);
+        if (!res.ok) throw new Error("Network error");
+        const data = await res.json();
+        if (data && Array.isArray(data) && data.length > 0) {
+          models = data.filter(Boolean);
+          localStorage.setItem("stoss_models", JSON.stringify(models));
+        } else if (data && typeof data === "object") {
+          const arr = Object.values(data).filter(Boolean);
+          if (arr.length > 0) {
+            models = arr;
+            localStorage.setItem("stoss_models", JSON.stringify(models));
+          }
+        }
+        badge.textContent = "🟢 متصل بالسحابة";
+        badge.classList.remove("offline");
+        refreshUI();
+      } catch (e) {
+        badge.textContent = "🟡 وضع محلي (بدون إنترنت)";
+        badge.classList.add("offline");
+      }
+    }
+
+    async function saveModels() {
+      localStorage.setItem("stoss_models", JSON.stringify(models));
+      refreshUI();
+      try {
+        await fetch(DB_URL, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(models)
+        });
+        showToast("تم الحفظ والمزامنة بنجاح");
+      } catch (e) {
+        showToast("تم الحفظ محلياً");
+      }
+    }
+
+    function refreshUI() {
+      renderChips();
+      renderCalcSelect();
+      renderModels();
+      updateCalcStats();
+    }
+
+    // Family Chips
+    function renderChips() {
+      const wrap = document.getElementById("familyChips");
+      wrap.innerHTML = "";
+      FAMILIES.forEach(fam => {
+        const btn = document.createElement("button");
+        btn.className = "chip" + (selectedFamily === fam ? " active" : "");
+        btn.textContent = fam;
+        btn.onclick = () => {
+          selectedFamily = fam;
+          renderChips();
+          renderModels();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    // Copy Model Code
+    function copyCode(code) {
+      navigator.clipboard?.writeText(code);
+      showToast("تم نسخ رقم الموديل: " + code);
+    }
+
+    // Render Models
+    function renderModels() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("modelsTableBody");
+      const mCards = document.getElementById("modelsMobileCards");
+      tbody.innerHTML = "";
+      mCards.innerHTML = "";
+
+      document.querySelectorAll(".admin-col").forEach(el => {
+        el.style.display = isAdmin ? "" : "none";
+      });
+
+      const filtered = models.filter(m => {
+        const matchFam = selectedFamily === "الكل" || m.family === selectedFamily;
+        const matchQ =
+          !q ||
+          m.code.toLowerCase().includes(q) ||
+          m.family.toLowerCase().includes(q) ||
+          String(m.preblock).includes(q) ||
+          String(m.layup).includes(q);
+        return matchFam && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">لا توجد نتائج مطابقة</td></tr>`;
+        mCards.innerHTML = `<div style="text-align:center;color:var(--muted);padding:12px;">لا توجد نتائج مطابقة</div>`;
+        return;
+      }
+
+      filtered.forEach(m => {
+        // Desktop Row
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${m.family}</td>
+          <td><span class="model-code" onclick="copyCode('${m.code}')">${m.code}</span></td>
+          <td><strong>${m.preblock}</strong></td>
+          <td><strong>${m.layup}</strong></td>
+          ${isAdmin ? `<td>
+            <button class="btn-outline" onclick="editModel('${m.id}')">✏️</button>
+            <button class="btn-danger" onclick="deleteModel('${m.id}')">🗑️</button>
+          </td>` : ""}
+        `;
+        tbody.appendChild(tr);
+
+        // Mobile Card
+        const card = document.createElement("div");
+        card.className = "m-card";
+        card.innerHTML = `
+          <div class="m-card-top">
+            <span class="model-code" onclick="copyCode('${m.code}')">${m.code}</span>
+            <span style="font-size:0.8rem;color:var(--muted);">${m.family}</span>
+          </div>
+          <div cla
