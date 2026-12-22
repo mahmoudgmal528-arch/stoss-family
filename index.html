@@ -215,7 +215,7 @@
 
     .calc-summary {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 10px;
       margin-top: 12px;
     }
@@ -235,10 +235,17 @@
     }
 
     .stat-box .val {
-      font-size: 1.25rem;
+      font-size: 1.12rem;
       font-weight: 800;
       margin-top: 4px;
       color: var(--primary);
+      line-height: 1.35;
+    }
+
+    .stat-box .sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 3px;
     }
 
     body.dark .stat-box .val {
@@ -405,6 +412,15 @@
       border-style: dashed;
     }
 
+    .admin-subgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
     .toast {
       position: fixed;
       bottom: 18px;
@@ -525,9 +541,16 @@
         </div>
         <div class="calc-field">
           <label>مرحلة العمل</label>
-          <select id="calcStage">
+          <select id="calcStage" onchange="updateWorkerModeVisibility()">
             <option value="preblock">Preblock</option>
             <option value="layup">Lay-up</option>
+          </select>
+        </div>
+        <div class="calc-field" id="workerModeField" style="display:none;">
+          <label>نظام العمل (Lay-up)</label>
+          <select id="calcWorkerMode">
+            <option value="duo">ثنائي (فريق عمل)</option>
+            <option value="solo">فردي (عامل 1)</option>
           </select>
         </div>
         <div class="calc-field">
@@ -542,19 +565,23 @@
       <div class="calc-summary">
         <div class="stat-box">
           <div class="label">ساعات الوردية</div>
-          <div class="val">7.50 س</div>
+          <div class="val">7 ساعات ونصف</div>
+          <div class="sub">7.50 س</div>
         </div>
         <div class="stat-box">
           <div class="label">الوقت المستهلك</div>
-          <div class="val" id="usedHours">0.00 س</div>
+          <div class="val" id="usedHours">صفر</div>
+          <div class="sub" id="usedHoursNum">0.00 س</div>
         </div>
         <div class="stat-box">
           <div class="label">الوقت المتبقي</div>
-          <div class="val" id="remHours">7.50 س</div>
+          <div class="val" id="remHours">7 ساعات ونصف</div>
+          <div class="sub" id="remHoursNum">7.50 س</div>
         </div>
         <div class="stat-box">
           <div class="label">نسبة الإنجاز</div>
           <div class="val" id="achPercent">0%</div>
+          <div class="sub" id="modeHint">الوردية الكاملة</div>
         </div>
       </div>
 
@@ -579,14 +606,7 @@
       <div class="calc-grid">
         <div class="calc-field">
           <label>Harness Name</label>
-          <select id="newFamily">
-            <option value="Stoss_F6x">Stoss_F6x</option>
-            <option value="Stoss_F7X">Stoss_F7X</option>
-            <option value="Stoss_U06">Stoss_U06</option>
-            <option value="Stoss_U10">Stoss_U10</option>
-            <option value="Stoss_U11">Stoss_U11</option>
-            <option value="Stoss_U25">Stoss_U25</option>
-          </select>
+          <select id="newFamily"></select>
         </div>
         <div class="calc-field">
           <label>Model</label>
@@ -602,6 +622,16 @@
         </div>
         <div class="calc-field" style="justify-content:flex-end;">
           <button class="btn-primary" onclick="addModel()">حفظ الموديل</button>
+        </div>
+      </div>
+
+      <div class="admin-subgrid">
+        <div class="calc-field">
+          <label>إضافة ضفيرة / عائلة جديدة</label>
+          <input type="text" id="newFamilyName" placeholder="مثال: Stoss_U30" />
+        </div>
+        <div class="calc-field" style="justify-content:flex-end;">
+          <button class="btn-outline" onclick="addFamily()">+ إضافة الضفيرة للقائمة</button>
         </div>
       </div>
     </section>
@@ -642,7 +672,7 @@
   <script>
     const DB_URL = "https://stossfamily-58e7c-default-rtdb.firebaseio.com/models_v3.json";
     const SHIFT_HOURS = 7.5;
-    const FAMILIES = ["الكل", "Stoss_F6x", "Stoss_F7X", "Stoss_U06", "Stoss_U10", "Stoss_U11", "Stoss_U25"];
+    const DEFAULT_FAMILIES = ["Stoss_F6x", "Stoss_F7X", "Stoss_U06", "Stoss_U10", "Stoss_U11", "Stoss_U25"];
 
     const DEFAULT_MODELS = [
       { id: "1", family: "Stoss_F6x", code: "5A72242-01", preblock: 185, layup: 160 },
@@ -678,6 +708,7 @@
       { id: "31", family: "Stoss_U25", code: "5B5C4F2-01", preblock: 280, layup: 176 }
     ];
 
+    let families = [...DEFAULT_FAMILIES];
     let models = [...DEFAULT_MODELS];
     let selectedFamily = "الكل";
     let isAdmin = false;
@@ -694,6 +725,46 @@
       const badge = document.getElementById("syncBadge");
       badge.textContent = text;
       badge.classList.toggle("offline", isOffline);
+    }
+
+    function hourWord(n, singular, dual, plural) {
+      if (n === 1) return singular;
+      if (n === 2) return dual;
+      return `${n} ${plural}`;
+    }
+
+    function formatHoursHuman(hours) {
+      const safe = Math.max(0, Number(hours) || 0);
+      if (safe < 0.01) return "صفر";
+
+      const totalMinutes = Math.round(safe * 60);
+      let h = Math.floor(totalMinutes / 60);
+      let m = totalMinutes % 60;
+
+      // تقريب لطيف لأقرب 5 دقائق لصياغة طبيعية
+      const snapped = Math.round(m / 5) * 5;
+      if (snapped === 60) {
+        h += 1;
+        m = 0;
+      } else {
+        m = snapped;
+      }
+
+      const hLabel = h > 0 ? hourWord(h, "ساعة", "ساعتان", "ساعات") : "";
+
+      if (m === 0) return hLabel || "صفر";
+      if (m === 15) return h > 0 ? `${hLabel} وربع` : "ربع ساعة";
+      if (m === 20) return h > 0 ? `${hLabel} وثلث` : "ثلث ساعة";
+      if (m === 30) return h > 0 ? `${hLabel} ونصف` : "نصف ساعة";
+      if (m === 40) return `${hourWord(h + 1, "ساعة", "ساعتان", "ساعات")} إلا ثلث`;
+      if (m === 45) return `${hourWord(h + 1, "ساعة", "ساعتان", "ساعات")} إلا ربع`;
+
+      return h > 0 ? `${hLabel} و${m} دقيقة` : `${m} دقيقة`;
+    }
+
+    function updateWorkerModeVisibility() {
+      const stage = document.getElementById("calcStage").value;
+      document.getElementById("workerModeField").style.display = stage === "layup" ? "flex" : "none";
     }
 
     function initTheme() {
@@ -718,15 +789,27 @@
     }
 
     function normalizeCloudPayload(data) {
-      const raw = Array.isArray(data)
-        ? data
-        : (data && typeof data === "object" && Array.isArray(data.models) ? data.models : null);
-      if (!raw) return null;
-      const clean = raw.filter(item => item && item.code && item.family);
-      return clean.length >= 31 ? clean : null;
+      if (Array.isArray(data)) {
+        const clean = data.filter(item => item && item.code && item.family);
+        return clean.length >= 31 ? { models: clean, families: null } : null;
+      }
+      if (data && typeof data === "object" && Array.isArray(data.models)) {
+        const clean = data.models.filter(item => item && item.code && item.family);
+        if (clean.length < 31) return null;
+        const cloudFamilies = Array.isArray(data.families) ? data.families.filter(Boolean) : null;
+        return { models: clean, families: cloudFamilies };
+      }
+      return null;
+    }
+
+    function syncFamiliesFromModels() {
+      const set = new Set([...DEFAULT_FAMILIES, ...families, ...models.map(m => m.family).filter(Boolean)]);
+      families = Array.from(set);
     }
 
     function refreshUI() {
+      syncFamiliesFromModels();
+      renderFamilySelect();
       renderChips();
       renderCalcSelect();
       renderModels();
@@ -743,15 +826,30 @@
           models = [...DEFAULT_MODELS];
         }
       }
+
+      const localFamilies = localStorage.getItem("stoss_families_final");
+      if (localFamilies) {
+        try {
+          const parsedF = JSON.parse(localFamilies);
+          if (Array.isArray(parsedF) && parsedF.length > 0) families = parsedF;
+        } catch (e) {
+          families = [...DEFAULT_FAMILIES];
+        }
+      }
+
       setSyncBadge(`⏳ مزامنة (${models.length} موديل)`, true);
       refreshUI();
 
       fetchWithTimeout(DB_URL)
         .then(res => res.ok ? res.json() : Promise.reject(new Error("HTTP " + res.status)))
         .then(data => {
-          const cloudModels = normalizeCloudPayload(data);
-          if (cloudModels) {
-            models = cloudModels;
+          const cloud = normalizeCloudPayload(data);
+          if (cloud) {
+            models = cloud.models;
+            if (cloud.families && cloud.families.length) {
+              families = Array.from(new Set([...DEFAULT_FAMILIES, ...cloud.families]));
+              localStorage.setItem("stoss_families_final", JSON.stringify(families));
+            }
             localStorage.setItem("stoss_models_final", JSON.stringify(models));
             setSyncBadge(`☁️ متزامن (${models.length} موديل)`, false);
             refreshUI();
@@ -765,7 +863,8 @@
     }
 
     function pushCloudModels(showResultToast = false) {
-      const payload = { updatedAt: new Date().toISOString(), models };
+      syncFamiliesFromModels();
+      const payload = { updatedAt: new Date().toISOString(), families, models };
       return fetchWithTimeout(DB_URL, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -784,12 +883,22 @@
 
     function syncCloudNow() {
       localStorage.setItem("stoss_models_final", JSON.stringify(models));
+      localStorage.setItem("stoss_families_final", JSON.stringify(families));
       pushCloudModels(true);
+    }
+
+    function renderFamilySelect() {
+      const sel = document.getElementById("newFamily");
+      const current = sel.value;
+      sel.innerHTML = families.map(f => `<option value="${f}">${f}</option>`).join("");
+      if (current && families.includes(current)) sel.value = current;
     }
 
     function renderChips() {
       const wrap = document.getElementById("familyChips");
-      wrap.innerHTML = FAMILIES.map(f =>
+      const list = ["الكل", ...families];
+      if (!list.includes(selectedFamily)) selectedFamily = "الكل";
+      wrap.innerHTML = list.map(f =>
         `<button class="chip ${selectedFamily === f ? "active" : ""}" onclick="selectFamily('${f}')">${f}</button>`
       ).join("");
     }
@@ -810,12 +919,22 @@
     function addCalcEntry() {
       const idx = Number(document.getElementById("calcModel").value || 0);
       const stage = document.getElementById("calcStage").value;
+      const workerMode = stage === "layup" ? document.getElementById("calcWorkerMode").value : "duo";
       const qty = Number(document.getElementById("calcQty").value);
       const model = models[idx];
       if (!model || !qty || qty <= 0) return showToast("أدخل كمية صحيحة");
-      const target = stage === "preblock" ? Number(model.preblock) : Number(model.layup);
-      const hours = (qty / target) * SHIFT_HOURS;
-      calcEntries.push({ code: model.code, stage, qty, hours });
+
+      const baseTarget = stage === "preblock" ? Number(model.preblock) : Number(model.layup);
+      const effectiveTarget = (stage === "layup" && workerMode === "solo") ? baseTarget / 2 : baseTarget;
+      const hours = (qty / effectiveTarget) * SHIFT_HOURS;
+
+      calcEntries.push({
+        code: model.code,
+        stage,
+        workerMode,
+        qty,
+        hours
+      });
       document.getElementById("calcQty").value = "";
       renderCalcEntries();
     }
@@ -834,19 +953,31 @@
       const used = calcEntries.reduce((s, e) => s + e.hours, 0);
       const rem = Math.max(0, SHIFT_HOURS - used);
       const pct = Math.min(100, Math.round((used / SHIFT_HOURS) * 100));
-      document.getElementById("usedHours").textContent = used.toFixed(2) + " س";
-      document.getElementById("remHours").textContent = rem.toFixed(2) + " س";
+
+      document.getElementById("usedHours").textContent = formatHoursHuman(used);
+      document.getElementById("usedHoursNum").textContent = used.toFixed(2) + " س";
+      document.getElementById("remHours").textContent = formatHoursHuman(rem);
+      document.getElementById("remHoursNum").textContent = rem.toFixed(2) + " س";
       document.getElementById("achPercent").textContent = pct + "%";
+
+      const hasSolo = calcEntries.some(e => e.stage === "layup" && e.workerMode === "solo");
+      document.getElementById("modeHint").textContent = hasSolo ? "يتضمن حساب فردي" : "الوردية الكاملة";
+
       const bar = document.getElementById("progressBar");
       bar.style.width = pct + "%";
       bar.style.background = pct >= 100 ? "var(--success)" : "var(--primary)";
 
-      document.getElementById("calcItemsList").innerHTML = calcEntries.map((e, i) => `
-        <div class="calc-item">
-          <span><strong>${e.code}</strong> (${e.stage}) — ${e.qty} قطعة = <strong>${e.hours.toFixed(2)} س</strong></span>
-          <button class="btn-danger" onclick="removeCalcEntry(${i})">حذف</button>
-        </div>
-      `).join("");
+      document.getElementById("calcItemsList").innerHTML = calcEntries.map((e, i) => {
+        const stageLabel = e.stage === "preblock"
+          ? "Preblock"
+          : `Lay-up (${e.workerMode === "solo" ? "فردي" : "ثنائي"})`;
+        return `
+          <div class="calc-item">
+            <span><strong>${e.code}</strong> (${stageLabel}) — ${e.qty} قطعة = <strong>${formatHoursHuman(e.hours)}</strong> <small>(${e.hours.toFixed(2)} س)</small></span>
+            <button class="btn-danger" onclick="removeCalcEntry(${i})">حذف</button>
+          </div>
+        `;
+      }).join("");
     }
 
     function copyCode(code) {
@@ -919,12 +1050,30 @@
       }
     }
 
+    function addFamily() {
+      const input = document.getElementById("newFamilyName");
+      const name = input.value.trim();
+      if (!name) return showToast("اكتب اسم الضفيرة الجديدة");
+      if (!families.includes(name)) {
+        families.push(name);
+        localStorage.setItem("stoss_families_final", JSON.stringify(families));
+        selectedFamily = name;
+        refreshUI();
+        document.getElementById("newFamily").value = name;
+        pushCloudModels(true);
+        showToast("تمت إضافة الضفيرة " + name);
+      } else {
+        showToast("الضفيرة موجودة بالفعل");
+      }
+      input.value = "";
+    }
+
     function addModel() {
       const family = document.getElementById("newFamily").value;
       const code = document.getElementById("newCode").value.trim();
       const preblock = Number(document.getElementById("newPreblock").value);
       const layup = Number(document.getElementById("newLayup").value);
-      if (!code || !preblock || !layup) return showToast("أكمل بيانات الموديل");
+      if (!family || !code || !preblock || !layup) return showToast("أكمل بيانات الموديل");
       models.unshift({ id: String(Date.now()), family, code, preblock, layup });
       localStorage.setItem("stoss_models_final", JSON.stringify(models));
       document.getElementById("newCode").value = "";
@@ -942,9 +1091,12 @@
     }
 
     function restoreDefaults() {
-      if (!confirm("استعادة الـ 31 موديلاً الافتراضية؟")) return;
+      if (!confirm("استعادة الـ 31 موديلاً والعائلات الافتراضية؟")) return;
       models = [...DEFAULT_MODELS];
+      families = [...DEFAULT_FAMILIES];
+      selectedFamily = "الكل";
       localStorage.setItem("stoss_models_final", JSON.stringify(models));
+      localStorage.setItem("stoss_families_final", JSON.stringify(families));
       refreshUI();
       pushCloudModels(true);
     }
@@ -959,6 +1111,7 @@
     }
 
     initTheme();
+    updateWorkerModeVisibility();
     loadModels();
     setTimeout(() => {
       const splash = document.getElementById("splash-screen");
