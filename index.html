@@ -493,14 +493,14 @@
       width: 210px;
       height: 5px;
       background: rgba(255, 255, 255, 0.14);
-      border-radius: 99px;
+      border-radius: 999px;
       overflow: hidden;
     }
     .splash-bar {
       width: 0%;
       height: 100%;
       background: linear-gradient(90deg, #38bdf8, #facc15);
-      border-radius: 99px;
+      border-radius: 999px;
       animation: loadBar 1.6s ease-out forwards;
     }
     @keyframes loadBar { to { width: 100%; } }
@@ -646,6 +646,16 @@
           <button class="btn-outline" onclick="addFamily()">+ إضافة الضفيرة للقائمة</button>
         </div>
       </div>
+
+      <div class="admin-subgrid">
+        <div class="calc-field">
+          <label>حذف ضفيرة (عائلة)</label>
+          <select id="deleteFamilySelect"></select>
+        </div>
+        <div class="calc-field" style="justify-content:flex-end;">
+          <button class="btn-danger" onclick="deleteFamily()">🗑️ حذف الضفيرة المحددة</button>
+        </div>
+      </div>
     </section>
 
     <section class="card">
@@ -660,7 +670,7 @@
 
       <div class="family-chips" id="familyChips"></div>
 
-      <div class="table-wrap">
+      <div class="table-wrap" id="tableWrap" style="display:none;">
         <table>
           <thead>
             <tr>
@@ -675,7 +685,7 @@
         </table>
       </div>
 
-      <div class="mobile-cards" id="modelsMobileCards"></div>
+      <div class="mobile-cards" id="modelsMobileCards" style="display:none;"></div>
     </section>
   </div>
 
@@ -724,6 +734,7 @@
     let models = [...DEFAULT_MODELS];
     let selectedFamily = "الكل";
     let isAdmin = false;
+    let adminPin = "1234";
     let calcEntries = [];
 
     function showToast(msg) {
@@ -802,13 +813,14 @@
     function normalizeCloudPayload(data) {
       if (Array.isArray(data)) {
         const clean = data.filter(item => item && item.code && item.family);
-        return clean.length >= 31 ? { models: clean, families: null } : null;
+        return clean.length >= 20 ? { models: clean, families: null, adminPin: null } : null;
       }
       if (data && typeof data === "object" && Array.isArray(data.models)) {
         const clean = data.models.filter(item => item && item.code && item.family);
-        if (clean.length < 31) return null;
+        if (clean.length < 20) return null;
         const cloudFamilies = Array.isArray(data.families) ? data.families.filter(Boolean) : null;
-        return { models: clean, families: cloudFamilies };
+        const pin = data.adminPin || null;
+        return { models: clean, families: cloudFamilies, adminPin: pin };
       }
       return null;
     }
@@ -821,6 +833,7 @@
     function refreshUI() {
       syncFamiliesFromModels();
       renderFamilySelect();
+      renderDeleteFamilySelect();
       renderChips();
       renderCalcSelect();
       renderModels();
@@ -832,7 +845,7 @@
       if (local) {
         try {
           const parsed = JSON.parse(local);
-          if (Array.isArray(parsed) && parsed.length > 0) models = parsed;
+          if (Array.isArray(parsed)) models = parsed;
         } catch (e) {
           models = [...DEFAULT_MODELS];
         }
@@ -848,6 +861,9 @@
         }
       }
 
+      const localPin = localStorage.getItem("stoss_admin_pin");
+      if (localPin) adminPin = localPin;
+
       setSyncBadge(`⏳ مزامنة (${models.length} موديل)`, true);
       refreshUI();
 
@@ -860,6 +876,10 @@
             if (cloud.families && cloud.families.length) {
               families = Array.from(new Set([...DEFAULT_FAMILIES, ...cloud.families]));
               localStorage.setItem("stoss_families_final", JSON.stringify(families));
+            }
+            if (cloud.adminPin) {
+              adminPin = cloud.adminPin;
+              localStorage.setItem("stoss_admin_pin", adminPin);
             }
             localStorage.setItem("stoss_models_final", JSON.stringify(models));
             setSyncBadge(`☁️ متزامن (${models.length} موديل)`, false);
@@ -875,7 +895,7 @@
 
     function pushCloudModels(showResultToast = false) {
       syncFamiliesFromModels();
-      const payload = { updatedAt: new Date().toISOString(), families, models };
+      const payload = { updatedAt: new Date().toISOString(), families, models, adminPin };
       return fetchWithTimeout(DB_URL, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -895,6 +915,7 @@
     function syncCloudNow() {
       localStorage.setItem("stoss_models_final", JSON.stringify(models));
       localStorage.setItem("stoss_families_final", JSON.stringify(families));
+      localStorage.setItem("stoss_admin_pin", adminPin);
       pushCloudModels(true);
     }
 
@@ -905,17 +926,21 @@
       if (current && families.includes(current)) sel.value = current;
     }
 
+    function renderDeleteFamilySelect() {
+      const sel = document.getElementById("deleteFamilySelect");
+      sel.innerHTML = families.map(f => `<option value="${f}">${f}</option>`).join("");
+    }
+
     function renderChips() {
       const wrap = document.getElementById("familyChips");
       const list = ["الكل", ...families];
-      if (!list.includes(selectedFamily)) selectedFamily = "الكل";
       wrap.innerHTML = list.map(f =>
         `<button class="chip ${selectedFamily === f ? "active" : ""}" onclick="selectFamily('${f}')">${f}</button>`
       ).join("");
     }
 
     function selectFamily(f) {
-      selectedFamily = f;
+      selectedFamily = selectedFamily === f ? "الكل" : f;
       renderChips();
       renderModels();
     }
@@ -1026,6 +1051,22 @@
 
     function renderModels() {
       const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const tableWrap = document.getElementById("tableWrap");
+      const mobileCards = document.getElementById("modelsMobileCards");
+      const isMobile = window.matchMedia("(max-width: 720px)").matches;
+
+      // إخفاء الجدول والكروت تماماً في البداية حتى يتم اختيار ضفيرة أو البحث
+      if (selectedFamily === "الكل" && !q) {
+        tableWrap.style.display = "none";
+        mobileCards.style.display = "none";
+        document.getElementById("modelsTableBody").innerHTML = "";
+        mobileCards.innerHTML = "";
+        return;
+      }
+
+      tableWrap.style.display = isMobile ? "none" : "block";
+      mobileCards.style.display = isMobile ? "flex" : "none";
+
       const filtered = models.filter(m => {
         const famOk = selectedFamily === "الكل" || m.family === selectedFamily;
         const txt = `${m.family} ${m.code} ${m.preblock} ${m.layup}`.toLowerCase();
@@ -1051,7 +1092,7 @@
         </tr>
       `).join("");
 
-      document.getElementById("modelsMobileCards").innerHTML = filtered.map(m => `
+      mobileCards.innerHTML = filtered.map(m => `
         <div class="m-card">
           <div class="m-card-top">
             <span class="model-code" onclick="copyCode('${m.code}')">${m.code}</span>
@@ -1071,10 +1112,6 @@
       `).join("");
     }
 
-    function getAdminPass() {
-      return localStorage.getItem("stoss_admin_pin") || "1234";
-    }
-
     function toggleAdminAuth() {
       if (isAdmin) {
         isAdmin = false;
@@ -1083,22 +1120,24 @@
         renderModels();
         return;
       }
-      const pin = prompt("أدخل رمز المسؤول:");
-      if (pin === getAdminPass()) {
+      const pin = prompt("برجاء إدخال كلمة المرور:");
+      if (pin === adminPin) {
         isAdmin = true;
         document.getElementById("adminPanel").style.display = "block";
         document.getElementById("adminBtn").textContent = "🔓 خروج المسؤول";
         renderModels();
       } else if (pin !== null) {
-        showToast("الرمز غير صحيح");
+        showToast("كلمة المرور غير صحيحة");
       }
     }
 
     function changeAdminPass() {
-      const next = prompt("أدخل الرمز الجديد:");
+      const next = prompt("أدخل كلمة المرور الجديدة:");
       if (next && next.trim().length >= 4) {
-        localStorage.setItem("stoss_admin_pin", next.trim());
-        showToast("تم تغيير الرمز");
+        adminPin = next.trim();
+        localStorage.setItem("stoss_admin_pin", adminPin);
+        pushCloudModels(true);
+        showToast("تم تحديث كلمة المرور ومزامنتها");
       }
     }
 
@@ -1118,6 +1157,26 @@
         showToast("الضفيرة موجودة بالفعل");
       }
       input.value = "";
+    }
+
+    function deleteFamily() {
+      const fam = document.getElementById("deleteFamilySelect").value;
+      if (!fam) return showToast("اختر ضفيرة لحذفها");
+      if (!confirm(`هل أنت متأكد من حذف الضفيرة "${fam}" والموديلات الخاصة بها؟`)) return;
+
+      if (selectedFamily === fam) {
+        selectedFamily = "الكل";
+      }
+
+      families = families.filter(f => f !== fam);
+      models = models.filter(m => m.family !== fam);
+
+      localStorage.setItem("stoss_models_final", JSON.stringify(models));
+      localStorage.setItem("stoss_families_final", JSON.stringify(families));
+
+      refreshUI();
+      pushCloudModels(true);
+      showToast("تم حذف الضفيرة " + fam);
     }
 
     function addModel() {
@@ -1188,6 +1247,7 @@
       a.click();
     }
 
+    window.addEventListener("resize", renderModels);
     initTheme();
     updateWorkerModeVisibility();
     loadModels();
