@@ -561,6 +561,17 @@
           </select>
         </div>
         <div class="calc-field">
+          <label>نسبة الأداء (Ramp-up)</label>
+          <select id="calcRamp">
+            <option value="100">100% (كامل)</option>
+            <option value="50">50%</option>
+            <option value="60">60%</option>
+            <option value="70">70%</option>
+            <option value="80">80%</option>
+            <option value="90">90%</option>
+          </select>
+        </div>
+        <div class="calc-field">
           <label>الكمية المنفذة (قطعة)</label>
           <input type="number" id="calcQty" min="1" placeholder="مثال: 45" />
         </div>
@@ -926,18 +937,21 @@
       const idx = Number(document.getElementById("calcModel").value || 0);
       const stage = document.getElementById("calcStage").value;
       const workerMode = stage === "layup" ? document.getElementById("calcWorkerMode").value : "duo";
+      const rampPct = Number(document.getElementById("calcRamp").value || 100);
       const qty = Number(document.getElementById("calcQty").value);
       const model = models[idx];
       if (!model || !qty || qty <= 0) return showToast("أدخل كمية صحيحة");
 
       const baseTarget = stage === "preblock" ? Number(model.preblock) : Number(model.layup);
-      const effectiveTarget = (stage === "layup" && workerMode === "solo") ? baseTarget / 2 : baseTarget;
+      const teamAdjustedTarget = (stage === "layup" && workerMode === "solo") ? baseTarget / 2 : baseTarget;
+      const effectiveTarget = teamAdjustedTarget * (rampPct / 100);
       const hours = (qty / effectiveTarget) * SHIFT_HOURS;
 
       calcEntries.push({
         code: model.code,
         stage,
         workerMode,
+        rampPct,
         qty,
         hours
       });
@@ -967,7 +981,11 @@
       document.getElementById("achPercent").textContent = pct + "%";
 
       const hasSolo = calcEntries.some(e => e.stage === "layup" && e.workerMode === "solo");
-      document.getElementById("modeHint").textContent = hasSolo ? "يتضمن حساب فردي" : "الوردية الكاملة";
+      const hasRamp = calcEntries.some(e => e.rampPct < 100);
+      const modeNotes = [];
+      if (hasSolo) modeNotes.push("فردي");
+      if (hasRamp) modeNotes.push("Ramp-up");
+      document.getElementById("modeHint").textContent = modeNotes.length ? `يتضمن ${modeNotes.join(" + ")}` : "الوردية الكاملة";
 
       const bar = document.getElementById("progressBar");
       bar.style.width = pct + "%";
@@ -977,9 +995,10 @@
         const stageLabel = e.stage === "preblock"
           ? "Preblock"
           : `Lay-up (${e.workerMode === "solo" ? "فردي" : "ثنائي"})`;
+        const rampLabel = e.rampPct < 100 ? ` • Ramp-up ${e.rampPct}%` : "";
         return `
           <div class="calc-item">
-            <span><strong>${e.code}</strong> (${stageLabel}) — ${e.qty} قطعة = <strong>${formatHoursHuman(e.hours)}</strong> <small>(${e.hours.toFixed(2)} س)</small></span>
+            <span><strong>${e.code}</strong> (${stageLabel}${rampLabel}) — ${e.qty} قطعة = <strong>${formatHoursHuman(e.hours)}</strong> <small>(${e.hours.toFixed(2)} س)</small></span>
             <button class="btn-danger" onclick="removeCalcEntry(${i})">حذف</button>
           </div>
         `;
