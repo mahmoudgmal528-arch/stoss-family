@@ -421,6 +421,13 @@
       border-top: 1px solid var(--border);
     }
 
+    .action-btns {
+      display: inline-flex;
+      gap: 6px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
     .toast {
       position: fixed;
       bottom: 18px;
@@ -741,7 +748,6 @@
       let h = Math.floor(totalMinutes / 60);
       let m = totalMinutes % 60;
 
-      // تقريب لطيف لأقرب 5 دقائق لصياغة طبيعية
       const snapped = Math.round(m / 5) * 5;
       if (snapped === 60) {
         h += 1;
@@ -993,6 +999,10 @@
         return famOk && (!q || txt.includes(q));
       });
 
+      document.querySelectorAll(".admin-col").forEach(el => {
+        el.style.display = isAdmin ? "table-cell" : "none";
+      });
+
       document.getElementById("modelsTableBody").innerHTML = filtered.map(m => `
         <tr>
           <td>${m.family}</td>
@@ -1000,7 +1010,10 @@
           <td>${m.preblock}</td>
           <td>${m.layup}</td>
           <td class="admin-col" style="display:${isAdmin ? "table-cell" : "none"};">
-            <button class="btn-danger" onclick="deleteModel('${m.id}')">حذف</button>
+            <div class="action-btns">
+              <button class="btn-outline" onclick="editModel('${m.id}')">تعديل</button>
+              <button class="btn-danger" onclick="deleteModel('${m.id}')">حذف</button>
+            </div>
           </td>
         </tr>
       `).join("");
@@ -1015,6 +1028,12 @@
             <div class="m-metric"><small>preblock</small><strong>${m.preblock}</strong></div>
             <div class="m-metric"><small>Lay-up</small><strong>${m.layup}</strong></div>
           </div>
+          ${isAdmin ? `
+            <div class="action-btns" style="margin-top:8px;">
+              <button class="btn-outline" onclick="editModel('${m.id}')">تعديل</button>
+              <button class="btn-danger" onclick="deleteModel('${m.id}')">حذف</button>
+            </div>
+          ` : ""}
         </div>
       `).join("");
     }
@@ -1081,6 +1100,32 @@
       document.getElementById("newLayup").value = "";
       refreshUI();
       pushCloudModels(true);
+    }
+
+    function editModel(id) {
+      const m = models.find(item => item.id === id);
+      if (!m) return;
+
+      const family = prompt("Harness Name:", m.family);
+      if (family === null) return;
+      const code = prompt("Model:", m.code);
+      if (code === null) return;
+      const preblock = Number(prompt("preblock (7.5 س):", m.preblock));
+      const layup = Number(prompt("Lay-up (7.5 س):", m.layup));
+
+      if (!family.trim() || !code.trim() || !preblock || !layup) {
+        return showToast("تأكد من إدخال بيانات صحيحة");
+      }
+
+      m.family = family.trim();
+      m.code = code.trim();
+      m.preblock = preblock;
+      m.layup = layup;
+
+      localStorage.setItem("stoss_models_final", JSON.stringify(models));
+      refreshUI();
+      pushCloudModels(true);
+      showToast("تم تعديل الموديل " + m.code);
     }
 
     function deleteModel(id) {
